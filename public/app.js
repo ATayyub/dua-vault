@@ -261,8 +261,7 @@
         return b;
       };
       mkBtn('Copy', () => copyDua(d));
-      if (d.arabic) mkBtn('Hear Arabic', () => speak(d.arabic, 'ar'));
-      if (d.english) mkBtn('Hear meaning', () => speak(d.english, 'en'));
+      if (d.arabic) mkBtn('Hear Arabic', () => speakArabic(d.arabic));
       if (isHttpsUrl(d.link)) {
         const a = el('a', { className: 'btn', text: 'Open reel', attrs: { href: d.link, target: '_blank', rel: 'noopener noreferrer' } });
         actions.appendChild(a);
@@ -325,7 +324,7 @@
     return list.find((v) => (v.lang || '').replace('_', '-') === preferred) || list[0] || null;
   }
 
-  function speak(text, kind) {
+  function speakArabic(text) {
     if (!('speechSynthesis' in window)) {
       toast("This browser can't read aloud.");
       return;
@@ -335,20 +334,13 @@
     if (!voices.length) loadVoices();
 
     const u = new SpeechSynthesisUtterance(text);
-    if (kind === 'ar') {
-      u.lang = 'ar-SA';
-      u.rate = 0.85;
-      const v = pickVoice('ar', 'ar-SA');
-      if (v) u.voice = v;
-      else if (voices.length) {
-        toast('No Arabic voice on this device. Add one in Settings → Accessibility → Spoken Content → Voices.', 4500);
-        return;
-      }
-    } else {
-      u.lang = 'en-US';
-      u.rate = 1;
-      const v = pickVoice('en', 'en-US');
-      if (v) u.voice = v;
+    u.lang = 'ar-SA';
+    u.rate = 0.85;
+    const v = pickVoice('ar', 'ar-SA');
+    if (v) u.voice = v;
+    else if (voices.length) {
+      toast('No Arabic voice on this device. Add one in Settings → Accessibility → Spoken Content → Voices.', 4500);
+      return;
     }
     u.onerror = (e) => { if (e.error !== 'canceled' && e.error !== 'interrupted') toast("Couldn't play audio."); };
     // Safari needs a tick after cancel()

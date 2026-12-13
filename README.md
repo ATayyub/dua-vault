@@ -7,7 +7,7 @@ People save dua reels on Instagram and then forget them. Dua Vault lets you uplo
 - 📸 Screenshot or caption → Claude reads the Arabic, transliteration, meaning, tags and source
 - ✅ Nothing is saved until you confirm it. Words the AI wasn't sure about are flagged
 - 🔎 Search across Arabic (with or without diacritics), transliteration, meaning, tags and notes
-- 🔊 Listen to the Arabic and the meaning with the phone's built-in voices
+- 🔊 Listen to the Arabic with the phone's built-in Arabic voice
 - 📱 Installable to the iPhone home screen, and the vault opens offline
 - 🔒 No accounts. Duas stay in your browser (localStorage). The API key never leaves the server
 
