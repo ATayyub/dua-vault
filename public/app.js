@@ -6,9 +6,9 @@
   const $ = (sel) => document.querySelector(sel);
 
   const SHADES = {
-    forgiveness: '#ECECEA', protection: '#111111', anxiety: '#D6D6D3', rizq: '#F8F8F6',
-    family: '#BDBDBA', travel: '#9C9C99', health: '#E2E2DF', guidance: '#2E2E2E',
-    gratitude: '#C9C9C6', ramadan: '#000000', 'morning-evening': '#FFFFFF', other: '#EFEFED',
+    forgiveness: '#FDF1D8', protection: '#780116', anxiety: '#F9D58A', rizq: '#FFF9EC',
+    family: '#FBC960', travel: '#F7B538', health: '#FCE6B3', guidance: '#4A000D',
+    gratitude: '#FAD27E', ramadan: '#5C0011', 'morning-evening': '#FFFFFF', other: '#FEF4DE',
   };
   const DARK_TAGS = new Set(['protection', 'guidance', 'ramadan']);
 
@@ -105,8 +105,8 @@
   function hashLightGray(tag) {
     let h = 0;
     for (let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) >>> 0;
-    const l = 88 + (h % 8); // 88%–95% lightness, zero saturation
-    return `hsl(0, 0%, ${l}%)`;
+    const l = 86 + (h % 9); // light gold tints
+    return `hsl(41, 92%, ${l}%)`;
   }
 
   function shadeFor(dua) {
@@ -261,7 +261,6 @@
         actions.appendChild(b);
         return b;
       };
-      mkBtn('Copy', () => copyDua(d));
       if (d.arabic) mkBtn('Hear Arabic', () => speakArabic(d.arabic));
       if (isHttpsUrl(d.link)) {
         const a = el('a', { className: 'btn', text: 'Open reel', attrs: { href: d.link, target: '_blank', rel: 'noopener noreferrer' } });
@@ -281,24 +280,6 @@
     $('#search').value = '';
     renderVault();
   });
-
-  async function copyDua(d) {
-    const text = [d.arabic, d.translit, d.english, d.note].filter(Boolean).join('\n\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Copied');
-    } catch {
-      const ta = el('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); toast('Copied'); } catch { toast("Couldn't copy on this device"); }
-      ta.remove();
-    }
-  }
 
   function deleteDua(d) {
     if (!confirm('Delete this dua from your vault?')) return;
@@ -705,13 +686,14 @@
     $('#acct-title').textContent = signedIn ? 'Your account' : 'Keep your duas safe';
     $('#acct-lead').hidden = signedIn;
     $('#code-email').textContent = acct.otpEmail;
+    $('#retry-btn').hidden = !(signedIn && (acct.status === 'error' || acct.status === 'offline'));
     if (signedIn) {
       $('#acct-email').textContent = acct.user.email || '';
       const n = state.duas.filter((d) => !d.sample).length;
       const when = acct.lastSync ? ` · ${new Date(acct.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
       $('#acct-status').textContent = {
         syncing: 'Backing up…',
-        error: "The last backup didn't go through. Tap Sync now to retry.",
+        error: "The last backup didn't go through.",
         offline: "You're offline. Changes will back up when you reconnect.",
         ok: `${n} ${n === 1 ? 'dua' : 'duas'} backed up${when}`,
       }[acct.status] || '';
@@ -799,7 +781,7 @@
     $('#email').focus();
   });
 
-  $('#sync-btn').addEventListener('click', async () => {
+  $('#retry-btn').addEventListener('click', async () => {
     await sync();
     if (acct.status === 'ok') toast('Backed up');
   });

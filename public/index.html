@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light only">
-  <meta name="theme-color" content="#111111">
+  <meta name="theme-color" content="#780116">
   <meta name="description" content="Save the dua reels you love. Upload a screenshot, let AI read the dua, and keep it in a searchable vault.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700&family=Young+Serif&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -51,7 +51,7 @@
 
         <div id="empty" class="empty" hidden>
           <div class="empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="40" height="40"><path d="M10 8h22l6 6v26H10z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M17 22h14M17 29h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 48 48" width="40" height="40"><path d="M10 8h22l6 6v26H10z" fill="none" stroke="#f7b538" stroke-width="3" stroke-linejoin="round"/><path d="M17 22h14M17 29h10" stroke="#f7b538" stroke-width="3" stroke-linecap="round"/></svg>
           </div>
           <h2>Your vault is empty</h2>
           <p>Save the dua reels you don't want to lose.</p>
@@ -80,7 +80,7 @@
           <label class="upload" id="upload-tile">
             <input id="file" type="file" accept="image/*" class="visually-hidden">
             <span class="upload-icon" aria-hidden="true">
-              <svg viewBox="0 0 48 48" width="34" height="34"><rect x="6" y="9" width="36" height="30" rx="5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="17" cy="19" r="3.5" fill="#fff"/><path d="M8 35l11-10 8 7 5-4 9 8" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+              <svg viewBox="0 0 48 48" width="34" height="34"><rect x="6" y="9" width="36" height="30" rx="5" fill="none" stroke="#f7b538" stroke-width="3"/><circle cx="17" cy="19" r="3.5" fill="#f7b538"/><path d="M8 35l11-10 8 7 5-4 9 8" fill="none" stroke="#f7b538" stroke-width="3" stroke-linejoin="round"/></svg>
             </span>
             <span class="upload-text">
               <strong id="upload-title">Upload a reel screenshot</strong>
@@ -217,7 +217,7 @@
             <h2 id="acct-email" class="acct-email"></h2>
             <p id="acct-status" class="acct-status"></p>
             <div class="row">
-              <button class="btn" type="button" id="sync-btn">Sync now</button>
+              <button class="btn" type="button" id="retry-btn" hidden>Try again</button>
               <button class="btn-text" type="button" id="signout-btn">Sign out</button>
             </div>
           </div>
