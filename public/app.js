@@ -23,7 +23,7 @@
       link: '',
       thumb: '',
       sample: true,
-      added: Date.now() - 2000,
+      added: 1,
     },
     {
       id: 'sample-qadr',
@@ -35,7 +35,7 @@
       link: '',
       thumb: '',
       sample: true,
-      added: Date.now() - 1000,
+      added: 2,
     },
   ];
 
@@ -149,21 +149,22 @@
   }
 
   // ---------- Navigation ----------
+  const VIEWS = { vault: '#view-vault', add: '#view-add', account: '#view-account' };
   function go(tab) {
-    const isVault = tab === 'vault';
-    $('#view-vault').hidden = !isVault;
-    $('#view-add').hidden = isVault;
+    if (!VIEWS[tab]) tab = 'vault';
+    for (const [name, sel] of Object.entries(VIEWS)) $(sel).hidden = name !== tab;
     document.querySelectorAll('.tab').forEach((b) => {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     // restart rise animation
-    const v = isVault ? $('#view-vault') : $('#view-add');
+    const v = $(VIEWS[tab]);
     v.style.animation = 'none';
     void v.offsetWidth;
     v.style.animation = '';
-    if (isVault) renderVault();
+    if (tab === 'vault') renderVault();
+    if (tab === 'account') { hideError('#acct-error'); updateAccountUI(); }
     window.scrollTo(0, 0);
   }
 
@@ -303,9 +304,11 @@
     if (!confirm('Delete this dua from your vault?')) return;
     state.duas = state.duas.filter((x) => x.id !== d.id);
     if (state.openId === d.id) state.openId = null;
+    if (!d.sample && (d.synced || acct.user)) saveDeleted([...loadDeleted(), d.id]);
     persist();
     renderVault();
     toast('Deleted');
+    sync();
   }
 
   // ---------- Narration (Web Speech API) ----------
@@ -552,6 +555,7 @@
       link: link,
       thumb: state.pending ? state.pending.thumb : '',
       added: Date.now(),
+      synced: false,
     };
     state.duas.push(dua);
     if (!persist()) {
@@ -573,7 +577,8 @@
       const card = document.querySelector(`.card[data-id="${CSS.escape(dua.id)}"]`);
       if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-    toast('Saved to your vault');
+    toast(acct.user ? 'Saved and backing up' : 'Saved to your vault');
+    sync();
   });
 
   // ---------- Online / offline ----------
@@ -586,8 +591,274 @@
   window.addEventListener('offline', updateOnline);
   updateOnline();
 
+  // ---------- Accounts + cloud sync (Supabase) ----------
+  const DELETED_KEY = 'duaVault.deleted.v1';
+  const CONFIG_KEY = 'duaVault.config.v1';
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const acct = { sb: null, user: null, status: 'idle', lastSync: 0, syncing: null, again: false, otpEmail: '' };
+
+  function loadDeleted() {
+    try {
+      const a = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+      return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : [];
+    } catch { return []; }
+  }
+  function saveDeleted(ids) {
+    try { localStorage.setItem(DELETED_KEY, JSON.stringify([...new Set(ids)])); } catch {}
+  }
+
+  function toRow(d, userId) {
+    const thumbOk = typeof d.thumb === 'string' && d.thumb.startsWith('data:image/jpeg;base64,') && d.thumb.length <= 60000;
+    return {
+      user_id: userId,
+      id: String(d.id).slice(0, 64),
+      arabic: String(d.arabic || '').slice(0, 4000),
+      translit: String(d.translit || '').slice(0, 4000),
+      english: String(d.english || '').slice(0, 4000),
+      tags: (Array.isArray(d.tags) ? d.tags : []).slice(0, 6),
+      note: String(d.note || '').slice(0, 2000),
+      link: isHttpsUrl(d.link) ? d.link : '',
+      thumb: thumbOk ? d.thumb : '',
+      added: Number(d.added) || Date.now(),
+      updated_at: new Date().toISOString(),
+    };
+  }
+  function fromRow(r) {
+    return {
+      id: r.id, arabic: r.arabic || '', translit: r.translit || '', english: r.english || '',
+      tags: Array.isArray(r.tags) ? r.tags : [], note: r.note || '', link: r.link || '',
+      thumb: r.thumb || '', added: Number(r.added) || 0, synced: true,
+    };
+  }
+
+  // Push local changes (deletes, then new/edited duas), then pull the account's full list.
+  function sync() {
+    if (!acct.sb || !acct.user) return Promise.resolve();
+    if (!navigator.onLine) { acct.status = 'offline'; updateAccountUI(); return Promise.resolve(); }
+    if (acct.syncing) { acct.again = true; return acct.syncing; }
+    const userId = acct.user.id;
+    acct.status = 'syncing';
+    updateAccountUI();
+    acct.syncing = (async () => {
+      try {
+        const deleted = loadDeleted();
+        if (deleted.length) {
+          const { error } = await acct.sb.from('duas').delete().in('id', deleted);
+          if (error) throw error;
+          saveDeleted(loadDeleted().filter((id) => !deleted.includes(id)));
+        }
+        const pending = state.duas.filter((d) => !d.sample && !d.synced);
+        if (pending.length) {
+          const { error } = await acct.sb.from('duas').upsert(pending.map((d) => toRow(d, userId)), { onConflict: 'user_id,id' });
+          if (error) throw error;
+          const ids = new Set(pending.map((d) => d.id));
+          state.duas.forEach((d) => { if (ids.has(d.id)) d.synced = true; });
+        }
+        const { data, error } = await acct.sb.from('duas')
+          .select('id,arabic,translit,english,tags,note,link,thumb,added')
+          .order('added', { ascending: false });
+        if (error) throw error;
+        if (!acct.user || acct.user.id !== userId) return; // signed out meanwhile
+        const remote = (data || []).map(fromRow);
+        const remoteIds = new Set(remote.map((d) => d.id));
+        const stillDeleted = new Set(loadDeleted());
+        const localOnly = state.duas.filter((d) => (d.sample || !d.synced) && !remoteIds.has(d.id));
+        state.duas = [...remote.filter((d) => !stillDeleted.has(d.id)), ...localOnly];
+        persist();
+        acct.status = 'ok';
+        acct.lastSync = Date.now();
+      } catch {
+        acct.status = navigator.onLine ? 'error' : 'offline';
+      } finally {
+        acct.syncing = null;
+        updateAccountUI();
+        if (!$('#view-vault').hidden) renderVault();
+      }
+      if (acct.again) { acct.again = false; await sync(); }
+    })();
+    return acct.syncing;
+  }
+
+  function updateAccountUI() {
+    const enabled = !!acct.sb;
+    const signedIn = enabled && !!acct.user;
+    $('#acct-btn').hidden = !enabled;
+    $('#acct-dot').hidden = !signedIn;
+    const line = $('#sync-line');
+    line.hidden = !enabled;
+    if (enabled) {
+      let text = 'Only on this phone. Sign in to back up →';
+      if (signedIn) {
+        text = {
+          syncing: 'Backing up…',
+          error: "Couldn't back up. Tap to retry",
+          offline: "Offline. Will back up when you're online",
+        }[acct.status] || '✓ Backed up to your account';
+      }
+      line.textContent = text;
+    }
+
+    $('#acct-off').hidden = enabled;
+    $('#email-form').hidden = !enabled || signedIn || !!acct.otpEmail;
+    $('#code-form').hidden = !enabled || signedIn || !acct.otpEmail;
+    $('#acct-in').hidden = !signedIn;
+    $('#acct-title').textContent = signedIn ? 'Your account' : 'Keep your duas safe';
+    $('#acct-lead').hidden = signedIn;
+    $('#code-email').textContent = acct.otpEmail;
+    if (signedIn) {
+      $('#acct-email').textContent = acct.user.email || '';
+      const n = state.duas.filter((d) => !d.sample).length;
+      const when = acct.lastSync ? ` · ${new Date(acct.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+      $('#acct-status').textContent = {
+        syncing: 'Backing up…',
+        error: "The last backup didn't go through. Tap Sync now to retry.",
+        offline: "You're offline. Changes will back up when you reconnect.",
+        ok: `${n} ${n === 1 ? 'dua' : 'duas'} backed up${when}`,
+      }[acct.status] || '';
+    }
+  }
+
+  function authMessage(err, fallback) {
+    const msg = String((err && err.message) || '').toLowerCase();
+    if (!navigator.onLine) return "You're offline. Connect to the internet to sign in.";
+    if ((err && err.status === 429) || msg.includes('rate limit') || msg.includes('security purposes')) {
+      return 'Too many codes were requested. Please wait a minute and try again.';
+    }
+    return fallback;
+  }
+
+  async function sendCode(email) {
+    const { error } = await acct.sb.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true, emailRedirectTo: location.origin },
+    });
+    if (error) throw error;
+  }
+
+  $('#acct-btn').addEventListener('click', () => go('account'));
+  $('#sync-line').addEventListener('click', () => {
+    if (acct.user && (acct.status === 'error' || acct.status === 'offline')) sync();
+    else go('account');
+  });
+
+  $('#email-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideError('#acct-error');
+    const email = $('#email').value.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) { showError('#acct-error', 'Enter a valid email address.'); return; }
+    const btn = $('#email-btn');
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    try {
+      await sendCode(email);
+      acct.otpEmail = email;
+      $('#code').value = '';
+      updateAccountUI();
+      $('#code').focus();
+      toast('Code sent. Check your email');
+    } catch (err) {
+      showError('#acct-error', authMessage(err, "Couldn't send the code. Please try again."));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Email me a sign-in code';
+    }
+  });
+
+  $('#code-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideError('#acct-error');
+    const token = $('#code').value.replace(/\D/g, '');
+    if (token.length < 6) { showError('#acct-error', 'Enter the code from your email.'); return; }
+    const btn = $('#code-btn');
+    btn.disabled = true;
+    btn.textContent = 'Signing in...';
+    try {
+      const { error } = await acct.sb.auth.verifyOtp({ email: acct.otpEmail, token, type: 'email' });
+      if (error) throw error;
+      acct.otpEmail = '';
+      go('vault');
+      toast('Signed in. Your duas are backing up');
+    } catch (err) {
+      showError('#acct-error', authMessage(err, "That code didn't work or has expired. Check it, or send a new one."));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+    }
+  });
+
+  $('#resend-btn').addEventListener('click', async () => {
+    hideError('#acct-error');
+    try { await sendCode(acct.otpEmail); toast('New code sent'); }
+    catch (err) { showError('#acct-error', authMessage(err, "Couldn't send the code. Please try again.")); }
+  });
+  $('#change-email').addEventListener('click', () => {
+    acct.otpEmail = '';
+    hideError('#acct-error');
+    updateAccountUI();
+    $('#email').focus();
+  });
+
+  $('#sync-btn').addEventListener('click', async () => {
+    await sync();
+    if (acct.status === 'ok') toast('Backed up');
+  });
+
+  $('#signout-btn').addEventListener('click', async () => {
+    await sync();
+    const unsynced = state.duas.filter((d) => !d.sample && !d.synced).length;
+    const msg = unsynced
+      ? `${unsynced} ${unsynced === 1 ? "dua hasn't" : "duas haven't"} backed up yet and will be lost. Sign out anyway?`
+      : 'Sign out? Your duas stay safe in your account and are removed from this device until you sign in again.';
+    if (!confirm(msg)) return;
+    try { await acct.sb.auth.signOut({ scope: 'local' }); } catch {}
+    acct.user = null;
+    acct.status = 'idle';
+    state.duas = [];
+    state.openId = null;
+    saveDeleted([]);
+    persist();
+    go('vault');
+    toast('Signed out');
+  });
+
+  async function initAccounts() {
+    let cfg = null;
+    try {
+      const res = await fetch('/api/config', { cache: 'no-store' });
+      if (res.ok) {
+        cfg = await res.json();
+        try { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); } catch {}
+      }
+    } catch {}
+    if (!cfg) {
+      try { cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null'); } catch {}
+    }
+    if (!cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) {
+      updateAccountUI();
+      return;
+    }
+    acct.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'duaVault.auth' },
+    });
+    acct.sb.auth.onAuthStateChange((event, session) => {
+      const prevId = acct.user && acct.user.id;
+      acct.user = session ? session.user : null;
+      updateAccountUI();
+      // Run outside the auth callback (supabase-js recommends not awaiting inside it).
+      if (acct.user && acct.user.id !== prevId) setTimeout(sync, 0);
+    });
+    updateAccountUI();
+  }
+
+  window.addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - acct.lastSync > 30000) sync();
+  });
+
   // ---------- Init ----------
   renderVault();
+  updateAccountUI();
+  initAccounts();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => {

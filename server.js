@@ -15,6 +15,24 @@ const HAS_KEY = API_KEY.length > 0 && !API_KEY.includes('your-key-here');
 
 const client = HAS_KEY ? new Anthropic({ apiKey: API_KEY, maxRetries: 1, timeout: 60_000 }) : null;
 
+// Supabase powers sign-in and cloud sync. The URL and anon (publishable) key are
+// designed to be public: row level security in supabase/schema.sql protects the data.
+function readSupabaseUrl() {
+  const raw = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    if (u.protocol === 'https:' || (local && u.protocol === 'http:')) return u.origin;
+  } catch {}
+  console.warn('SUPABASE_URL is not a valid https URL; sign-in is off.');
+  return '';
+}
+const SUPABASE_URL = readSupabaseUrl();
+const SUPABASE_ANON_KEY = (process.env.SUPABASE_ANON_KEY || '').trim();
+const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes('your-'));
+const SUPABASE_JS = path.join(path.dirname(require.resolve('@supabase/supabase-js/package.json')), 'dist/umd/supabase.js');
+
 const ALLOWED_TAGS = [
   'forgiveness', 'protection', 'anxiety', 'rizq', 'family', 'travel',
   'health', 'guidance', 'gratitude', 'ramadan', 'morning-evening', 'other',
@@ -47,7 +65,7 @@ app.use((req, res, next) => {
       "style-src 'self' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob:",
-      "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
+      `connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com${HAS_SUPABASE ? ' ' + SUPABASE_URL : ''}`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "base-uri 'none'",
@@ -197,7 +215,17 @@ app.post('/api/extract', rateLimit, express.json({ limit: '8mb' }), async (req, 
   }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, ai: HAS_KEY }));
+app.get('/api/health', (req, res) => res.json({ ok: true, ai: HAS_KEY, accounts: HAS_SUPABASE }));
+
+app.get('/api/config', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(HAS_SUPABASE ? { supabaseUrl: SUPABASE_URL, supabaseAnonKey: SUPABASE_ANON_KEY } : { supabaseUrl: '', supabaseAnonKey: '' });
+});
+
+app.get('/vendor/supabase.js', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(SUPABASE_JS);
+});
 
 app.all('/api/{*rest}', (req, res) => res.status(404).json({ error: 'Not found', code: 'not_found' }));
 
@@ -228,5 +256,6 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`Dua Vault running on http://localhost:${PORT}`);
+  if (!HAS_SUPABASE) console.warn('SUPABASE_URL / SUPABASE_ANON_KEY not set: accounts and cloud sync are off (duas stay on each device).');
   if (!HAS_KEY) console.warn('ANTHROPIC_API_KEY is not set: /api/extract will return a clear error until you add it to .env');
 });

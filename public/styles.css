@@ -77,6 +77,27 @@ p { margin: 0; }
 .brand-mark::after { transform: rotate(45deg); }
 
 /* ---------- Hero header ---------- */
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.acct-btn {
+  position: relative; width: 44px; height: 44px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.55);
+}
+.acct-btn:active { background: rgba(255,255,255,.12); }
+.acct-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.acct-dot {
+  position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 999px;
+  background: #fff; border: 2px solid #111;
+}
+.sync-line {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: -12px 0 22px; padding: 6px 12px; min-height: 36px;
+  border-radius: 999px; border: 1.5px solid rgba(255,255,255,.35);
+  background: transparent; color: #e6e6e3; font-size: 14px; text-align: left;
+}
+.sync-line:active { background: rgba(255,255,255,.1); }
+.sync-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 .hero {
   background-color: #111;
   background-image: var(--star);
@@ -317,6 +338,13 @@ p { margin: 0; }
 .sk-tags { display: flex; gap: 8px; }
 .sk-pill { width: 80px; height: 26px; border-radius: 999px; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* ---------- Account ---------- */
+.back-link { padding: 0; margin-left: -2px; font-size: 16px; }
+.code-input { font-size: 26px !important; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.center-row { justify-content: center; }
+.acct-email { font-family: var(--sans); font-weight: 600; font-size: 20px; overflow-wrap: anywhere; }
+.acct-status { color: var(--muted); }
 
 /* ---------- Footer ---------- */
 .foot {

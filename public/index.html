@@ -27,9 +27,16 @@
     <section id="view-vault" class="view" aria-labelledby="vault-title">
       <header class="hero">
         <div class="hero-inner">
-          <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Dua Vault</p>
+          <div class="hero-top">
+            <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Dua Vault</p>
+            <button type="button" class="acct-btn" id="acct-btn" aria-label="Account and backup" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20.5c1.6-4 4.6-5.5 8-5.5s6.4 1.5 8 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <span class="acct-dot" id="acct-dot" hidden></span>
+            </button>
+          </div>
           <h1 id="vault-title">Your duas, always at hand.</h1>
           <p class="hero-count" id="count-line">0 duas saved. Tap one to open it.</p>
+          <button type="button" class="sync-line" id="sync-line" hidden></button>
           <label class="search">
             <span class="visually-hidden">Search your duas</span>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -164,8 +171,65 @@
       </div>
     </section>
 
+    <!-- ============ ACCOUNT ============ -->
+    <section id="view-account" class="view" aria-labelledby="acct-title" hidden>
+      <header class="page-head">
+        <button type="button" class="btn-text back-link" data-go="vault">← Back to vault</button>
+        <h1 id="acct-title">Keep your duas safe</h1>
+        <p class="muted" id="acct-lead">Sign in to back up your duas and see them on any phone or laptop.</p>
+      </header>
+
+      <div class="content">
+        <!-- Accounts not configured on this server -->
+        <div id="acct-off" class="panel" hidden>
+          <h2>Backup isn't set up yet</h2>
+          <p>This copy of Dua Vault has no account service connected, so duas stay on this device only.</p>
+        </div>
+
+        <!-- Step 1: email -->
+        <form id="email-form" class="stack" novalidate hidden>
+          <label class="field">
+            <span class="label">Your email</span>
+            <input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" required>
+          </label>
+          <button class="btn btn-wide" type="submit" id="email-btn">Email me a sign-in code</button>
+          <p class="muted tiny center">No password. We'll email you a code to type in here.</p>
+        </form>
+
+        <!-- Step 2: code -->
+        <form id="code-form" class="stack" novalidate hidden>
+          <p>We sent a code to <strong id="code-email"></strong>. It can take a minute to arrive, and check spam too.</p>
+          <label class="field">
+            <span class="label">Sign-in code</span>
+            <input id="code" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" placeholder="123456" required>
+          </label>
+          <button class="btn btn-wide" type="submit" id="code-btn">Sign in</button>
+          <div class="row center-row">
+            <button class="btn-text" type="button" id="resend-btn">Send a new code</button>
+            <button class="btn-text" type="button" id="change-email">Use a different email</button>
+          </div>
+        </form>
+
+        <!-- Signed in -->
+        <div id="acct-in" class="stack" hidden>
+          <div class="panel">
+            <p class="muted tiny">Signed in as</p>
+            <h2 id="acct-email" class="acct-email"></h2>
+            <p id="acct-status" class="acct-status"></p>
+            <div class="row">
+              <button class="btn" type="button" id="sync-btn">Sync now</button>
+              <button class="btn-text" type="button" id="signout-btn">Sign out</button>
+            </div>
+          </div>
+          <p class="muted tiny center">Your duas are saved to your account and on this device, so they still open offline.</p>
+        </div>
+
+        <p id="acct-error" class="error" role="alert" hidden></p>
+      </div>
+    </section>
+
     <footer class="foot">
-      <p>Always verify a dua against a trusted source. Duas stay in this browser.</p>
+      <p>Always verify a dua against a trusted source. Duas stay in this browser unless you sign in to back them up.</p>
     </footer>
   </main>
 
@@ -182,6 +246,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="/vendor/supabase.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

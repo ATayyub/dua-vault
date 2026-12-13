@@ -1,10 +1,11 @@
 /* Dua Vault service worker: caches the app shell so the vault opens offline. */
-const VERSION = 'dua-vault-v2';
+const VERSION = 'dua-vault-v3';
 const SHELL = [
   '/',
   '/index.html',
   '/styles.css',
   '/app.js',
+  '/vendor/supabase.js',
   '/manifest.json',
   '/icons/icon.svg',
   '/icons/icon-192.png',
