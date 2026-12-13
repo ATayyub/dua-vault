@@ -724,6 +724,7 @@
     if ((err && err.status === 429) || msg.includes('rate limit') || msg.includes('security purposes')) {
       return 'Too many codes were requested. Please wait a minute and try again.';
     }
+    if (err && err.status >= 500) return "The sign-in email couldn't be sent right now. Please try again in a few minutes.";
     return fallback;
   }
 
@@ -861,8 +862,16 @@
   initAccounts();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // When a new version of the app takes over, reload once so the new code runs.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update())
+        .catch(() => {});
     });
   }
 })();

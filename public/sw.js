@@ -1,5 +1,5 @@
 /* Dua Vault service worker: caches the app shell so the vault opens offline. */
-const VERSION = 'dua-vault-v3';
+const VERSION = 'dua-vault-v4';
 const SHELL = [
   '/',
   '/index.html',
@@ -59,14 +59,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static files: stale-while-revalidate.
+  // Static files: network first so updates show up straight away; cache only when offline.
   event.respondWith(
-    caches.match(req).then((hit) => {
-      const net = fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+    fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req))
   );
 });
