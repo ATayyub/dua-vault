@@ -6,9 +6,9 @@
   const $ = (sel) => document.querySelector(sel);
 
   const SHADES = {
-    forgiveness: '#FDF1D8', protection: '#780116', anxiety: '#F9D58A', rizq: '#FFF9EC',
-    family: '#FBC960', travel: '#F7B538', health: '#FCE6B3', guidance: '#4A000D',
-    gratitude: '#FAD27E', ramadan: '#5C0011', 'morning-evening': '#FFFFFF', other: '#FEF4DE',
+    forgiveness: '#FDF1D8', protection: '#211C10', anxiety: '#F9D58A', rizq: '#FFF9EC',
+    family: '#FBC960', travel: '#F7B538', health: '#FCE6B3', guidance: '#3B3220',
+    gratitude: '#FAD27E', ramadan: '#2C2410', 'morning-evening': '#FFFFFF', other: '#FEF4DE',
   };
   const DARK_TAGS = new Set(['protection', 'guidance', 'ramadan']);
 

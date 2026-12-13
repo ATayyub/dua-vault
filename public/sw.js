@@ -1,5 +1,5 @@
 /* Dua Vault service worker: caches the app shell so the vault opens offline. */
-const VERSION = 'dua-vault-v5';
+const VERSION = 'dua-vault-v6';
 const SHELL = [
   '/',
   '/index.html',
